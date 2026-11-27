@@ -6,7 +6,7 @@ import { Category } from '../../types';
 interface CategoryModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSaveCategory: (category: Category) => void;
+  onSaveCategory: (category: Category) => Promise<void>;
   editingCategory?: Category | null;
 }
 
@@ -34,6 +34,8 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
   const [instructor, setInstructor] = useState('');
   const [credits, setCredits] = useState<number>(3);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     if (editingCategory) {
@@ -52,6 +54,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
       setCredits(3);
     }
     setErrors({});
+    setSubmitError('');
   }, [editingCategory, isOpen]);
 
   const validate = (): boolean => {
@@ -62,9 +65,9 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate() || saving) return;
 
     const categoryData: Category = {
       id: editingCategory ? editingCategory.id : `cat-${Date.now()}`,
@@ -76,8 +79,16 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
       credits: Number(credits) || 3,
     };
 
-    onSaveCategory(categoryData);
-    onClose();
+    setSaving(true);
+    setSubmitError('');
+    try {
+      await onSaveCategory(categoryData);
+      onClose();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Category could not be saved.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -228,6 +239,12 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                 />
               </div>
 
+              {submitError && (
+                <p role="alert" className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                  {submitError}
+                </p>
+              )}
+
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
                 <motion.button
                   type="button"
@@ -240,11 +257,12 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                 </motion.button>
                 <motion.button
                   type="submit"
+                  disabled={saving}
                   whileHover={{ scale: 1.02, y: -1 }}
                   whileTap={{ scale: 0.98 }}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg shadow-xs hover:shadow-md transition-all"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg shadow-xs hover:shadow-md transition-all focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 disabled:opacity-60"
                 >
-                  {editingCategory ? 'Update Category' : 'Create Category'}
+                  {saving ? 'Saving...' : editingCategory ? 'Update Category' : 'Create Category'}
                 </motion.button>
               </div>
             </form>

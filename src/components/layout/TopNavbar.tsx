@@ -15,7 +15,8 @@ import {
   X,
   Sparkles
 } from 'lucide-react';
-import { NavigationTab, UserProfile } from '../../types';
+import { NavigationTab, Task, UserProfile } from '../../types';
+import { formatDeadlineRelative, isTaskOverdue } from '../../utils/taskUtils';
 
 interface TopNavbarProps {
   currentTab: NavigationTab;
@@ -23,6 +24,7 @@ interface TopNavbarProps {
   onOpenAddTask: () => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  tasks: Task[];
   userProfile: UserProfile;
   onSelectTab: (tab: NavigationTab) => void;
   onLogoutClick: () => void;
@@ -35,6 +37,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   onOpenAddTask,
   searchQuery,
   onSearchChange,
+  tasks,
   userProfile,
   onSelectTab,
   onLogoutClick,
@@ -69,29 +72,17 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   const currentMeta = tabTitles[currentTab] || { title: 'Dashboard', breadcrumb: 'Overview' };
 
-  const notifications = [
-    {
-      id: 1,
-      title: 'Database Systems assignment due today',
-      description: 'Complete SQL query optimization by 23:59 tonight.',
-      time: '35m ago',
-      type: 'urgent',
-    },
-    {
-      id: 2,
-      title: 'UI/UX Design milestone reviewed',
-      description: 'Elena Rostova posted feedback on your wireframe deck.',
-      time: '2h ago',
-      type: 'info',
-    },
-    {
-      id: 3,
-      title: 'Software Engineering quiz tomorrow',
-      description: 'Quiz covers structural and behavioral design patterns.',
-      time: '5h ago',
-      type: 'reminder',
-    },
-  ];
+  const notifications = [...tasks]
+    .filter((task) => task.status !== 'Completed')
+    .sort((a, b) => `${a.dueDate} ${a.dueTime}`.localeCompare(`${b.dueDate} ${b.dueTime}`))
+    .slice(0, 3)
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      description: `${task.category || 'Uncategorized'} · ${task.priority} priority`,
+      time: formatDeadlineRelative(task.dueDate, task.dueTime).text,
+      type: isTaskOverdue(task) ? 'urgent' : task.status === 'In Progress' ? 'reminder' : 'info',
+    }));
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 transition-colors">
@@ -193,17 +184,18 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                 className="absolute right-0 mt-2 w-80 sm:w-88 bg-white border border-slate-200 rounded-xl shadow-xl p-3 z-50"
               >
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100 mb-2">
-                  <span className="text-xs font-bold text-slate-800">Academic Alerts</span>
-                  <span className="text-[11px] text-blue-600 hover:underline cursor-pointer">
-                    Mark all read
-                  </span>
+                  <span className="text-xs font-bold text-slate-800">Upcoming Deadlines</span>
+                  <span className="text-[11px] text-slate-400">Next 3</span>
                 </div>
                 <div className="space-y-2">
+                  {notifications.length === 0 && (
+                    <p className="text-[11px] text-slate-500">No active deadlines.</p>
+                  )}
                   {notifications.map((n) => (
                     <motion.div 
                       key={n.id} 
                       whileHover={{ x: 2 }}
-                      className="p-2 rounded-lg bg-slate-50 hover:bg-blue-50/60 transition-colors cursor-pointer"
+                      className="p-2 rounded-lg bg-slate-50 hover:bg-blue-50/60 transition-colors"
                     >
                       <div className="flex items-start gap-2">
                         {n.type === 'urgent' ? (

@@ -34,7 +34,7 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label })
             <span className="font-mono font-bold tabular-nums">{completedVal}</span>
           </p>
           <p className="text-slate-500 flex items-center justify-between gap-4">
-            <span>Daily Study Target:</span>
+            <span>Daily Average:</span>
             <span className="font-mono tabular-nums">{targetVal}</span>
           </p>
         </div>
@@ -46,6 +46,10 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label })
 
 export const ProductivityChart: React.FC<ProductivityChartProps> = ({ data }) => {
   const totalWeeklyCompleted = data.reduce((sum, d) => sum + d.completed, 0);
+  const peakDay = data.reduce(
+    (best, current) => (current.completed > best.completed ? current : best),
+    data[0]
+  );
 
   return (
     <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
@@ -100,7 +104,9 @@ export const ProductivityChart: React.FC<ProductivityChartProps> = ({ data }) =>
           <span className="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block" />
           <span>Completed Task Output</span>
         </div>
-        <span className="font-mono text-slate-400">Peak day: Wednesday</span>
+        <span className="font-mono text-slate-400">
+          Peak: {peakDay?.completed ? peakDay.day : 'No completions'}
+        </span>
       </div>
     </div>
   );

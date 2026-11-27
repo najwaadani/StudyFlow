@@ -19,6 +19,7 @@ interface SidebarProps {
   onSelectTab: (tab: NavigationTab) => void;
   tasksCount: number;
   overdueCount: number;
+  completionRate: number;
   userProfile: UserProfile;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
@@ -31,6 +32,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectTab,
   tasksCount,
   overdueCount,
+  completionRate,
   userProfile,
   isOpenMobile,
   onCloseMobile,
@@ -195,19 +197,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Academic Quick Glance */}
         <div className="px-4 py-3 mx-3 mb-3 bg-slate-50 border border-slate-100 rounded-xl">
           <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
-            <span>Semester Progress</span>
-            <span className="font-mono font-semibold text-slate-700">62%</span>
+            <span>Task Completion</span>
+            <span className="font-mono font-semibold text-slate-700">{completionRate}%</span>
           </div>
           <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
             <motion.div 
               initial={{ width: 0 }}
-              animate={{ width: '62%' }}
+              animate={{ width: `${completionRate}%` }}
               transition={{ duration: 0.8, ease: 'easeOut' }}
               className="h-full bg-blue-600 rounded-full" 
             />
           </div>
-          <p className="mt-2 text-[11px] text-slate-500">
-            Fall 2026 · Week 10 of 16
+          <p className="mt-2 text-[11px] text-slate-500 truncate">
+            {userProfile.semester || 'Semester not set'}
           </p>
         </div>
 

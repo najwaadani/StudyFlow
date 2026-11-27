@@ -17,6 +17,8 @@ interface DashboardViewProps {
   onSelectTask: (task: Task) => void;
   onViewAllTasks: () => void;
   onFilterByStatus?: (status: string) => void;
+  onStartFocus: (taskId: string | undefined, plannedSeconds: number, sessionType: 'focus' | 'break') => Promise<string>;
+  onFinishFocus: (id: string, durationSeconds: number, status: 'completed' | 'interrupted') => Promise<void>;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -28,13 +30,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSelectTask,
   onViewAllTasks,
   onFilterByStatus,
+  onStartFocus,
+  onFinishFocus,
 }) => {
   const stats = computeTaskStatistics(tasks);
   const weeklyData = computeWeeklyProductivity(tasks);
+  const todayKey = new Date().toISOString().split('T')[0];
+  const todayLabel = new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(new Date());
 
-  // Filter tasks that are due today or in progress/pending
   const todaysTasks = tasks.filter((t) => {
-    return t.dueDate === '2026-11-10' || t.status === 'In Progress';
+    return t.dueDate === todayKey || t.status === 'In Progress';
   });
 
   return (
@@ -70,7 +80,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="relative z-10 flex items-center gap-3">
           <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-700 shadow-2xs">
             <Calendar className="w-3.5 h-3.5 text-blue-600" />
-            <span>Tuesday, Nov 10, 2026</span>
+            <span>{todayLabel}</span>
           </div>
         </div>
       </div>
@@ -104,6 +114,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             tasks={tasks}
             categories={categories}
             onSelectTask={onSelectTask}
+            onStartFocus={onStartFocus}
+            onFinishFocus={onFinishFocus}
           />
         </div>
       </motion.div>

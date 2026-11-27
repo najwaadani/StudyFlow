@@ -266,8 +266,8 @@ export function computeWeeklyProductivity(tasks: Task[], referenceDate: Date = n
   monday.setDate(current.getDate() - distanceToMonday);
   monday.setHours(0, 0, 0, 0);
 
-  // Baseline weekly distribution across Mon-Sun
-  const weeklyCadenceWeights = [2, 3, 4, 2, 3, 1, 1]; // sum = 16
+  const completedTotal = tasks.filter((t) => t.status === 'Completed').length;
+  const dailyAverage = Math.ceil(completedTotal / days.length);
 
   return days.map((dayName, idx) => {
     const dayDate = new Date(monday);
@@ -279,22 +279,16 @@ export function computeWeeklyProductivity(tasks: Task[], referenceDate: Date = n
       (t) => t.status === 'Completed' && (t.dueDate === dateStr || t.completedAt?.startsWith(dateStr))
     ).length;
 
-    // Use date match or realistic weighted baseline proportional to total completed
-    const baseCadence = Math.round((weeklyCadenceWeights[idx] / 16) * tasks.filter((t) => t.status === 'Completed').length);
-    const completedCount = Math.max(dateMatches, baseCadence);
-
     const dayPending = tasks.filter(
       (t) => t.status !== 'Completed' && t.dueDate === dateStr
     ).length;
 
-    const target = (dayName === 'Sat' || dayName === 'Sun') ? 2 : 4;
-
     return {
       day: dayName,
       fullDate: dateStr,
-      completed: completedCount,
+      completed: dateMatches,
       pending: dayPending,
-      target,
+      target: dailyAverage,
     };
   });
 }

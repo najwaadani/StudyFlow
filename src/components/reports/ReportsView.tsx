@@ -21,6 +21,7 @@ import {
   TrendingUp 
 } from 'lucide-react';
 import { Task, Category } from '../../types';
+import { StudyReport } from '../../lib/api';
 import { 
   computeTaskStatistics, 
   computeWeeklyProductivity, 
@@ -31,10 +32,21 @@ import { AnimatedCounter } from '../common/AnimatedCounter';
 interface ReportsViewProps {
   tasks: Task[];
   categories: Category[];
+  report: StudyReport;
 }
 
-export const ReportsView: React.FC<ReportsViewProps> = ({ tasks, categories }) => {
-  const stats = computeTaskStatistics(tasks);
+export const ReportsView: React.FC<ReportsViewProps> = ({ tasks, categories, report }) => {
+  const localStats = computeTaskStatistics(tasks);
+  const stats = {
+    ...localStats,
+    total: report.tasks.total_tasks,
+    completed: report.tasks.completed_tasks,
+    pending: report.tasks.pending_tasks,
+    inProgress: report.tasks.in_progress_tasks,
+    completionRate: report.tasks.total_tasks
+      ? Math.round((report.tasks.completed_tasks / report.tasks.total_tasks) * 100)
+      : 0,
+  };
   const weeklyData = computeWeeklyProductivity(tasks);
   const categorySummaries = computeCategorySummaries(categories, tasks);
 
@@ -98,7 +110,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ tasks, categories }) =
             >
               <Flame className="w-4 h-4 text-amber-500" />
             </motion.div>
-            <span>4-Day Study Streak</span>
+            <span>
+              {report.study.completed_focus_sessions > 0
+                ? `${report.study.completed_focus_sessions} focus sessions logged`
+                : 'No focus sessions yet'}
+            </span>
           </motion.div>
         </div>
       </div>
@@ -119,7 +135,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ tasks, categories }) =
             </div>
             <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1">
               <TrendingUp className="w-3.5 h-3.5" />
-              <span>Above semester median</span>
+              <span>Based on your Laravel task records</span>
             </p>
           </div>
 
@@ -205,7 +221,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ tasks, categories }) =
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-sm font-bold text-slate-900">Weekly Output Cadence</h3>
-              <p className="text-xs text-slate-500">Tasks completed vs. daily target (Mon - Sun)</p>
+              <p className="text-xs text-slate-500">Tasks completed vs. daily average (Mon - Sun)</p>
             </div>
           </div>
           <div className="h-64 w-full">
@@ -361,8 +377,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ tasks, categories }) =
               <span>Academic Summary & Advice</span>
             </div>
             <p className="text-slate-600 leading-relaxed">
-              Your weekly task velocity is currently <strong className="text-slate-800">12% higher</strong> than last week. 
-              Prioritize resolving the 2 pending items in <span className="font-semibold text-blue-700">Database Systems</span> before Friday to maintain your study schedule.
+              Laravel records <strong className="text-slate-800">{report.study.total_study_hours} study hours</strong> across{' '}
+              <span className="font-semibold text-blue-700">{report.study.completed_focus_sessions} completed focus sessions</span>.
             </p>
           </div>
         </div>

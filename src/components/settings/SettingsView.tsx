@@ -1,19 +1,10 @@
 import React, { useState } from 'react';
-import { 
-  User, 
-  BookOpen, 
-  Bell, 
-  RotateCcw, 
-  Download, 
-  CheckCircle2, 
-  Save, 
-  Shield 
-} from 'lucide-react';
+import { RotateCcw, Download, CheckCircle2, Save } from 'lucide-react';
 import { UserProfile, Task } from '../../types';
 
 interface SettingsViewProps {
   userProfile: UserProfile;
-  onUpdateProfile: (updated: UserProfile) => void;
+  onUpdateProfile: (updated: UserProfile) => Promise<UserProfile>;
   onResetData: () => void;
   tasks: Task[];
 }
@@ -31,25 +22,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [university, setUniversity] = useState(userProfile.university);
   const [dailyGoal, setDailyGoal] = useState(userProfile.dailyStudyGoalHours);
   const [isSaved, setIsSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
-  // Preference toggles
-  const [emailReminders, setEmailReminders] = useState(true);
-  const [overdueAlerts, setOverdueAlerts] = useState(true);
-  const [dailySummary, setDailySummary] = useState(false);
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdateProfile({
-      ...userProfile,
-      name: name.trim(),
-      email: email.trim(),
-      major: major.trim(),
-      semester: semester.trim(),
-      university: university.trim(),
-      dailyStudyGoalHours: Number(dailyGoal) || 4,
-    });
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2500);
+    if (saving) {
+      return;
+    }
+
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onUpdateProfile({
+        ...userProfile,
+        name: name.trim(),
+        email: email.trim(),
+        major: major.trim(),
+        semester: semester.trim(),
+        university: university.trim(),
+        dailyStudyGoalHours: Number(dailyGoal) || 4,
+      });
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 2500);
+    } catch (err) {
+      setIsSaved(false);
+      setSaveError(err instanceof Error ? err.message : 'Profile could not be saved.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleExportJSON = () => {
@@ -68,7 +69,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <h2 className="text-xl font-bold text-slate-900 tracking-tight">Settings & Preferences</h2>
         <p className="text-xs text-slate-500 mt-0.5">
-          Manage your student profile, academic semester goals, and prototype data
+          Manage your student profile and academic goals in your Laravel account
         </p>
       </div>
 
@@ -164,76 +165,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 flex items-center justify-between border-t border-slate-100">
-            {isSaved ? (
-              <span className="text-xs text-emerald-600 font-medium flex items-center gap-1">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Profile updated successfully!</span>
-              </span>
-            ) : (
-              <span className="text-xs text-slate-400">Updates saved to localStorage</span>
-            )}
+          <div className="pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-slate-100">
+            <div>
+              {saveError && <p role="alert" className="text-xs text-red-600 mb-1">{saveError}</p>}
+              {isSaved ? (
+                <span className="text-xs text-emerald-600 font-medium flex items-center gap-1">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Profile updated successfully!</span>
+                </span>
+              ) : (
+                <span className="text-xs text-slate-400">Changes are saved to your Laravel account</span>
+              )}
+            </div>
 
             <button
               type="submit"
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs"
+              disabled={saving}
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 disabled:opacity-60"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>Save Changes</span>
+              <span>{saving ? 'Saving...' : 'Save Changes'}</span>
             </button>
           </div>
         </form>
       </div>
 
-      {/* Notification Preferences */}
+      {/* Data Management */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-        <h3 className="text-sm font-bold text-slate-900 mb-1">Notification Preferences</h3>
+        <h3 className="text-sm font-bold text-slate-900 mb-1">Workspace Data</h3>
         <p className="text-xs text-slate-500 mb-4">
-          Control how and when you receive reminders for approaching deadlines
-        </p>
-
-        <div className="space-y-3">
-          <label className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer">
-            <div>
-              <span className="text-xs font-semibold text-slate-800 block">
-                Urgent Deadline Alerts
-              </span>
-              <span className="text-[11px] text-slate-500">
-                Notify 4 hours and 1 hour before an assignment deadline
-              </span>
-            </div>
-            <input
-              type="checkbox"
-              checked={overdueAlerts}
-              onChange={(e) => setOverdueAlerts(e.target.checked)}
-              className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
-            />
-          </label>
-
-          <label className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer">
-            <div>
-              <span className="text-xs font-semibold text-slate-800 block">
-                Daily Study Briefing
-              </span>
-              <span className="text-[11px] text-slate-500">
-                Morning summary of tasks scheduled for today
-              </span>
-            </div>
-            <input
-              type="checkbox"
-              checked={dailySummary}
-              onChange={(e) => setDailySummary(e.target.checked)}
-              className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
-            />
-          </label>
-        </div>
-      </div>
-
-      {/* Data Management & Prototype Reset */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-        <h3 className="text-sm font-bold text-slate-900 mb-1">Data & Prototype Persistence</h3>
-        <p className="text-xs text-slate-500 mb-4">
-          Your changes are stored locally in your browser. You can export or restore the default sample dataset at any time.
+          Your task data is stored in Laravel. You can export a snapshot or restore the sample dataset at any time.
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -249,7 +210,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              if (window.confirm('Reset all tasks and categories to initial 24 academic sample tasks?')) {
+              if (window.confirm('Delete all tasks and categories, then restore the original sample dataset?')) {
                 onResetData();
               }
             }}

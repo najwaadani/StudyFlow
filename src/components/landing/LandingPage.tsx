@@ -15,9 +15,7 @@ import {
   ChevronRight, 
   BookOpen, 
   ShieldCheck, 
-  Zap, 
-  Star,
-  Users,
+  Zap,
   Compass
 } from 'lucide-react';
 
@@ -26,19 +24,8 @@ interface LandingPageProps {
   tasksCount?: number;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp, tasksCount = 24 }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp, tasksCount = 0 }) => {
   const [activeFeatureTab, setActiveFeatureTab] = useState<'tasks' | 'calendar' | 'analytics'>('tasks');
-  const [emailInput, setEmailInput] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (emailInput.trim()) {
-      setSubscribed(true);
-      setTimeout(() => setSubscribed(false), 4000);
-      setEmailInput('');
-    }
-  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-blue-100 selection:text-blue-900 flex flex-col antialiased">
@@ -67,7 +54,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp, tasksCoun
               Interactive Preview
             </a>
             <a href="#testimonials" className="hover:text-blue-600 transition-colors whitespace-nowrap shrink-0">
-              Student Reviews
+              Workspace Details
             </a>
             <a href="#faq" className="hover:text-blue-600 transition-colors whitespace-nowrap shrink-0">
               FAQ
@@ -165,17 +152,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp, tasksCoun
             >
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>100% Free for Students</span>
+                <span>Built for Students</span>
               </div>
               <span aria-hidden="true" className="text-slate-300">·</span>
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-blue-600" />
-                <span>Local Data Persistence</span>
+                <span>Synced With Laravel</span>
               </div>
               <span aria-hidden="true" className="text-slate-300">·</span>
               <div className="flex items-center gap-1.5">
                 <Zap className="w-4 h-4 text-amber-500" />
-                <span>Zero Setup Required</span>
+                <span>One Account, All Devices</span>
               </div>
             </motion.div>
           </div>
@@ -200,7 +187,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp, tasksCoun
                   </div>
                   <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-                    <span>Fall 2026 Semester Active</span>
+                    <span>Sample workspace preview</span>
                   </div>
                 </div>
 
@@ -233,7 +220,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp, tasksCoun
                       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
                         <div>
                           <p className="text-xs font-bold text-slate-900">Today's Focus Tasks</p>
-                          <p className="text-[11px] text-slate-500">Scheduled for November 10, 2026</p>
+                          <p className="text-[11px] text-slate-500">Illustrative tasks from the sample dataset</p>
                         </div>
                         <span className="text-[11px] font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
                           {tasksCount} Total Active
@@ -302,24 +289,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp, tasksCoun
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             <div className="p-2">
-              <div className="text-3xl sm:text-4xl font-bold font-mono text-blue-600 tracking-tight">68%</div>
-              <p className="text-xs font-semibold text-slate-800 mt-1">Fewer Missed Deadlines</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Reported by semester end</p>
+              <div className="text-sm font-bold font-mono text-blue-600 tracking-tight">Laravel API</div>
+              <p className="text-xs font-semibold text-slate-800 mt-1">Account-based storage</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Tasks and courses use Sanctum tokens</p>
             </div>
             <div className="p-2">
-              <div className="text-3xl sm:text-4xl font-bold font-mono text-slate-900 tracking-tight">4.2 hrs</div>
-              <p className="text-xs font-semibold text-slate-800 mt-1">Saved Per Week</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">In reduced planning overhead</p>
+              <div className="text-sm font-bold font-mono text-slate-900 tracking-tight">Focus Sessions</div>
+              <p className="text-xs font-semibold text-slate-800 mt-1">Logged study time</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Pomodoro sprints are saved to Laravel</p>
             </div>
             <div className="p-2">
-              <div className="text-3xl sm:text-4xl font-bold font-mono text-emerald-600 tracking-tight">100%</div>
-              <p className="text-xs font-semibold text-slate-800 mt-1">Private & Offline-Ready</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Zero tracking, zero cloud locks</p>
+              <div className="text-sm font-bold font-mono text-emerald-600 tracking-tight">Reports</div>
+              <p className="text-xs font-semibold text-slate-800 mt-1">Live task and study metrics</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Read from your own workspace data</p>
             </div>
             <div className="p-2">
-              <div className="text-3xl sm:text-4xl font-bold font-mono text-slate-900 tracking-tight">4.9 / 5</div>
-              <p className="text-xs font-semibold text-slate-800 mt-1">Student Satisfaction</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Across CS, Design & Pre-Med</p>
+              <div className="text-sm font-bold font-mono text-slate-900 tracking-tight">JSON Export</div>
+              <p className="text-xs font-semibold text-slate-800 mt-1">Portable task snapshot</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Download from Settings at any time</p>
             </div>
           </div>
         </div>
@@ -716,83 +703,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp, tasksCoun
         </div>
       </section>
 
-      {/* 7. STUDENT TESTIMONIALS */}
       <section id="testimonials" className="py-20 bg-white border-t border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-14">
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
-              Real University Feedback
+              What The Workspace Tracks
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mt-1">
-              Loved by students across top campuses
+              Everything comes from your own account
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 shadow-xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-1 text-amber-500 mb-3">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-amber-500" />
-                  ))}
-                </div>
-                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed italic">
-                  "Most task apps are either too bloated or too simple. StudyFlow has the exact right balance for university engineering courses. The countdown urgency indicators saved my GPA on two back-to-back finals."
-                </p>
+            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 shadow-xs">
+              <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center mb-4">
+                <Clock className="w-4 h-4" />
               </div>
-              <div className="mt-6 pt-4 border-t border-slate-200 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">
-                  AM
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-900">Alex Morgan</p>
-                  <p className="text-[11px] text-slate-500">CS & HCI Junior</p>
-                </div>
-              </div>
+              <h3 className="text-sm font-bold text-slate-900">Deadline Ordering</h3>
+              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                Incomplete tasks are sorted by due date and time, with overdue work flagged from the same records.
+              </p>
             </div>
 
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 shadow-xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-1 text-amber-500 mb-3">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-amber-500" />
-                  ))}
-                </div>
-                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed italic">
-                  "Having the Pomodoro focus timer right next to my upcoming deadlines helped me stop procrastinating. I went from pulling stressful 3 AM all-nighters to having all coursework wrapped by 9 PM."
-                </p>
+            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 shadow-xs">
+              <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center mb-4">
+                <FolderKanban className="w-4 h-4" />
               </div>
-              <div className="mt-6 pt-4 border-t border-slate-200 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-purple-600 text-white font-bold text-xs flex items-center justify-center">
-                  SK
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-900">Samantha Kim</p>
-                  <p className="text-[11px] text-slate-500">Biochemistry Senior</p>
-                </div>
-              </div>
+              <h3 className="text-sm font-bold text-slate-900">Saved Focus Sessions</h3>
+              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                A focus or break session is stored only when you finish it, with the actual duration recorded.
+              </p>
             </div>
 
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 shadow-xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-1 text-amber-500 mb-3">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-amber-500" />
-                  ))}
-                </div>
-                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed italic">
-                  "The UI feels as clean as Linear. Everything is snappy, smooth, and works immediately in the browser. I recommend this to everyone in my design cohort."
-                </p>
+            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 shadow-xs">
+              <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center mb-4">
+                <BarChart3 className="w-4 h-4" />
               </div>
-              <div className="mt-6 pt-4 border-t border-slate-200 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center">
-                  MR
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-900">Marcus Rivera</p>
-                  <p className="text-[11px] text-slate-500">Design Systems Sophomore</p>
-                </div>
-              </div>
+              <h3 className="text-sm font-bold text-slate-900">Live Task Metrics</h3>
+              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                Completion rate, task counts, and study time are calculated from your Laravel workspace data.
+              </p>
             </div>
           </div>
         </div>
@@ -814,11 +764,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp, tasksCoun
             {[
               {
                 q: 'Is StudyFlow really free to use?',
-                a: 'Yes! StudyFlow is 100% free for all university students. There are no paywalls, hidden tiers, or artificial limits on tasks or course categories.',
+                a: 'This build has no paid tiers or usage limits. Tasks and course categories are stored in your own account.',
               },
               {
                 q: 'Where is my data stored?',
-                a: 'Your coursework and categories are saved directly in your browser using local storage. Your data remains private to your machine, loads instantly, and works even without internet connectivity.',
+                a: 'Your coursework, categories, and study sessions are saved in Laravel under your account. Sign in on another browser to load the same workspace.',
               },
               {
                 q: 'Can I export my study plan?',
@@ -847,13 +797,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp, tasksCoun
 
             <div className="relative z-10 max-w-2xl mx-auto">
               <span className="text-xs font-mono font-semibold uppercase tracking-wider text-blue-200 bg-white/10 px-3 py-1 rounded-full">
-                Semester Fall 2026 Ready
+                Laravel Workspace Ready
               </span>
               <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white mt-4">
                 Ready to take control of your academic pacing?
               </h2>
               <p className="text-xs sm:text-sm text-blue-100 mt-2 max-w-lg mx-auto leading-relaxed">
-                Join thousands of university scholars who stopped stressing and started flowing. Zero account creation required.
+                Sign in to keep your tasks, courses, and focus sessions in one Laravel workspace.
               </p>
 
               <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">

@@ -1,20 +1,34 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Task, 
-  Category, 
-  UserProfile, 
-  NavigationTab 
+import {
+  Task,
+  Category,
+  UserProfile,
+  NavigationTab
 } from './types';
-import { 
-  getStoredTasks, 
-  saveStoredTasks, 
-  getStoredCategories, 
-  saveStoredCategories, 
-  getStoredProfile, 
-  saveStoredProfile,
-  resetToSampleData 
-} from './data/initialData';
+import {
+  ApiError,
+  clearToken,
+  createCategory,
+  createTask,
+  deleteCategory,
+  deleteTask,
+  fetchAuthenticatedUser,
+  fetchReport,
+  finishStudySession,
+  getToken,
+  importSampleData,
+  listCategories,
+  listTasks,
+  logout,
+  resetWorkspaceToSampleData,
+  startStudySession,
+  StudyReport,
+  updateCategory,
+  updateProfile,
+  updateTask,
+  validationMessage
+} from './lib/api';
 import { computeTaskStatistics } from './utils/taskUtils';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopNavbar } from './components/layout/TopNavbar';
@@ -29,23 +43,22 @@ import { TaskDetailModal } from './components/modals/TaskDetailModal';
 import { CategoryModal } from './components/modals/CategoryModal';
 import { ToastContainer, ToastMessage } from './components/common/Toast';
 import { LandingPage } from './components/landing/LandingPage';
-import { LogOut, CheckCircle2 } from 'lucide-react';
+import { AuthScreen } from './components/auth/AuthScreen';
+import { LogOut } from 'lucide-react';
 
 export default function App() {
-  const [tasks, setTasks] = useState<Task[]>(() => getStoredTasks());
-  const [categories, setCategories] = useState<Category[]>(() => getStoredCategories());
-  const [userProfile, setUserProfile] = useState<UserProfile>(() => getStoredProfile());
-
-  // Top-level View Mode: 'landing' or 'app'
-  const [viewMode, setViewMode] = useState<'landing' | 'app'>(() => {
-    return (localStorage.getItem('studyflow_view_mode') as 'landing' | 'app') || 'landing';
-  });
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [report, setReport] = useState<StudyReport | null>(null);
+  const [viewMode, setViewMode] = useState<'landing' | 'auth' | 'app'>('landing');
+  const [bootstrapping, setBootstrapping] = useState(true);
+  const [syncError, setSyncError] = useState('');
 
   const [currentTab, setCurrentTab] = useState<NavigationTab>('overview');
   const [globalSearch, setGlobalSearch] = useState<string>('');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
 
-  // Modals state
   const [isTaskModalOpen, setIsTaskModalOpen] = useState<boolean>(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskDefaultDate, setTaskDefaultDate] = useState<string | undefined>(undefined);
@@ -57,7 +70,6 @@ export default function App() {
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState<boolean>(false);
   const [tasksFilterParam, setTasksFilterParam] = useState<string>('All');
 
-  // Toasts state
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const addToast = useCallback((type: ToastMessage['type'], title: string, message?: string) => {
@@ -69,127 +81,239 @@ export default function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Sync state changes to localStorage
-  useEffect(() => {
-    saveStoredTasks(tasks);
-  }, [tasks]);
+  const errorMessage = useCallback((err: unknown) => {
+    return err instanceof ApiError ? validationMessage(err) : 'Something went wrong. Please try again.';
+  }, []);
+
+  const loadWorkspace = useCallback(async () => {
+    const [nextCategories, nextTasks, nextReport] = await Promise.all([
+      listCategories(),
+      listTasks(),
+      fetchReport(),
+    ]);
+    setCategories(nextCategories);
+    setTasks(nextTasks);
+    setReport(nextReport);
+  }, []);
 
   useEffect(() => {
-    saveStoredCategories(categories);
-  }, [categories]);
+    let cancelled = false;
 
-  useEffect(() => {
-    saveStoredProfile(userProfile);
-  }, [userProfile]);
-
-  // Task Actions with interactive toast feedback
-  const handleSaveTask = (taskData: Task) => {
-    const isEditing = tasks.some((t) => t.id === taskData.id);
-    setTasks((prev) => {
-      const existsIndex = prev.findIndex((t) => t.id === taskData.id);
-      if (existsIndex >= 0) {
-        const copy = [...prev];
-        copy[existsIndex] = taskData;
-        return copy;
+    const bootstrap = async () => {
+      if (!getToken()) {
+        setBootstrapping(false);
+        return;
       }
-      return [taskData, ...prev];
-    });
 
-    if (isEditing) {
-      addToast('info', 'Task Updated', `Changes to "${taskData.title}" were saved.`);
-    } else {
-      addToast('success', 'Task Created', `"${taskData.title}" added to your study schedule.`);
-    }
-  };
-
-  const handleDeleteTask = (taskId: string) => {
-    const taskToDelete = tasks.find((t) => t.id === taskId);
-    setTasks((prev) => prev.filter((t) => t.id !== taskId));
-    if (selectedTaskForDetail?.id === taskId) {
-      setSelectedTaskForDetail(null);
-    }
-    addToast('warning', 'Task Removed', taskToDelete ? `"${taskToDelete.title}" deleted.` : 'Task deleted.');
-  };
-
-  const handleToggleTaskStatus = (taskId: string) => {
-    let nowCompleted = false;
-    let taskTitle = '';
-
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id === taskId) {
-          const isNowCompleted = t.status !== 'Completed';
-          nowCompleted = isNowCompleted;
-          taskTitle = t.title;
-          return {
-            ...t,
-            status: isNowCompleted ? 'Completed' : 'Pending',
-            completedAt: isNowCompleted ? new Date().toISOString() : undefined,
-          };
+      try {
+        const profile = await fetchAuthenticatedUser();
+        await loadWorkspace();
+        if (!cancelled) {
+          setUserProfile(profile);
+          setViewMode('app');
         }
-        return t;
-      })
-    );
-
-    if (selectedTaskForDetail?.id === taskId) {
-      setSelectedTaskForDetail((prev) =>
-        prev
-          ? {
-              ...prev,
-              status: prev.status !== 'Completed' ? 'Completed' : 'Pending',
-              completedAt: prev.status !== 'Completed' ? new Date().toISOString() : undefined,
-            }
-          : null
-      );
-    }
-
-    if (nowCompleted) {
-      addToast('success', 'Milestone Completed!', `"${taskTitle}" marked as finished.`);
-    } else {
-      addToast('info', 'Task Reopened', `"${taskTitle}" set back to active status.`);
-    }
-  };
-
-  // Category Actions
-  const handleSaveCategory = (catData: Category) => {
-    const isEditing = categories.some((c) => c.id === catData.id);
-    setCategories((prev) => {
-      const existsIndex = prev.findIndex((c) => c.id === catData.id);
-      if (existsIndex >= 0) {
-        const copy = [...prev];
-        copy[existsIndex] = catData;
-        return copy;
+      } catch (err) {
+        clearToken();
+        if (!cancelled) {
+          setUserProfile(null);
+          setViewMode('landing');
+          addToast('error', 'Session expired', errorMessage(err));
+        }
+      } finally {
+        if (!cancelled) {
+          setBootstrapping(false);
+        }
       }
-      return [...prev, catData];
-    });
+    };
 
-    addToast('success', isEditing ? 'Category Updated' : 'Category Created', `Course "${catData.name}" saved.`);
+    void bootstrap();
+    return () => {
+      cancelled = true;
+    };
+  }, [addToast, errorMessage, loadWorkspace]);
+
+  const handleAuthenticated = useCallback(async (profile: UserProfile) => {
+    setUserProfile(profile);
+    setViewMode('app');
+    localStorage.setItem('studyflow_view_mode', 'app');
+
+    try {
+      await importSampleData(profile);
+      await loadWorkspace();
+      addToast('success', 'Signed in', `Workspace synced for ${profile.name}.`);
+    } catch (err) {
+      setSyncError(errorMessage(err));
+      addToast('error', 'Sync failed', errorMessage(err));
+    }
+  }, [addToast, errorMessage, loadWorkspace]);
+
+  const handleRetrySync = async () => {
+    setSyncError('');
+    try {
+      await loadWorkspace();
+      addToast('success', 'Synced', 'Workspace data refreshed from Laravel.');
+    } catch (err) {
+      setSyncError(errorMessage(err));
+      addToast('error', 'Sync failed', errorMessage(err));
+    }
   };
 
-  const handleDeleteCategory = (catId: string) => {
+  const handleSaveTask = async (taskData: Task) => {
+    const isEditing = tasks.some((t) => t.id === taskData.id);
+    try {
+      const saved = isEditing
+        ? await updateTask(taskData, categories)
+        : await createTask(taskData, categories);
+      setTasks((prev) => isEditing
+        ? prev.map((t) => (t.id === saved.id ? saved : t))
+        : [saved, ...prev]);
+      setSelectedTaskForDetail((prev) => (prev?.id === saved.id ? saved : prev));
+      setReport(await fetchReport());
+      addToast(
+        isEditing ? 'info' : 'success',
+        isEditing ? 'Task Updated' : 'Task Created',
+        `"${saved.title}" saved to your Laravel workspace.`
+      );
+    } catch (err) {
+      addToast('error', 'Task not saved', errorMessage(err));
+      throw err;
+    }
+  };
+
+  const handleDeleteTask = async (taskId: string) => {
+    const taskToDelete = tasks.find((t) => t.id === taskId);
+    try {
+      await deleteTask(taskId);
+      setTasks((prev) => prev.filter((t) => t.id !== taskId));
+      if (selectedTaskForDetail?.id === taskId) {
+        setSelectedTaskForDetail(null);
+      }
+      setReport(await fetchReport());
+      addToast('warning', 'Task Removed', taskToDelete ? `"${taskToDelete.title}" deleted.` : 'Task deleted.');
+    } catch (err) {
+      addToast('error', 'Task not deleted', errorMessage(err));
+    }
+  };
+
+  const handleToggleTaskStatus = async (taskId: string) => {
+    const target = tasks.find((t) => t.id === taskId);
+    if (!target) {
+      return;
+    }
+
+    const nextStatus: Task['status'] = target.status === 'Completed' ? 'Pending' : 'Completed';
+    try {
+      const saved = await updateTask({ ...target, status: nextStatus }, categories);
+      setTasks((prev) => prev.map((t) => (t.id === saved.id ? saved : t)));
+      setSelectedTaskForDetail((prev) => (prev?.id === saved.id ? saved : prev));
+      setReport(await fetchReport());
+      if (nextStatus === 'Completed') {
+        addToast('success', 'Milestone Completed!', `"${saved.title}" marked as finished.`);
+      } else {
+        addToast('info', 'Task Reopened', `"${saved.title}" set back to active status.`);
+      }
+    } catch (err) {
+      addToast('error', 'Status not updated', errorMessage(err));
+    }
+  };
+
+  const handleSaveCategory = async (catData: Category) => {
+    const isEditing = categories.some((c) => c.id === catData.id);
+    try {
+      const saved = isEditing
+        ? await updateCategory(catData)
+        : await createCategory(catData);
+      setCategories((prev) => isEditing
+        ? prev.map((c) => (c.id === saved.id ? saved : c))
+        : [...prev, saved]);
+      setTasks(await listTasks());
+      addToast(
+        'success',
+        isEditing ? 'Category Updated' : 'Category Created',
+        `Course "${saved.name}" saved to your Laravel workspace.`
+      );
+    } catch (err) {
+      addToast('error', 'Category not saved', errorMessage(err));
+      throw err;
+    }
+  };
+
+  const handleDeleteCategory = async (catId: string) => {
     const cat = categories.find((c) => c.id === catId);
-    setCategories((prev) => prev.filter((c) => c.id !== catId));
-    addToast('warning', 'Category Deleted', cat ? `"${cat.name}" removed.` : 'Category removed.');
+    try {
+      await deleteCategory(catId);
+      await loadWorkspace();
+      addToast('warning', 'Category Deleted', cat ? `"${cat.name}" removed.` : 'Category removed.');
+    } catch (err) {
+      addToast('error', 'Category not deleted', errorMessage(err));
+    }
   };
 
-  // Quick action from Dashboard Stat Cards to jump to Tasks tab with specific filter
   const handleFilterFromDashboard = (statusKey: string) => {
     setTasksFilterParam(statusKey);
     setCurrentTab('tasks');
   };
 
-  // Reset Data to sample
-  const handleResetData = () => {
-    const data = resetToSampleData();
-    setTasks(data.tasks);
-    setCategories(data.categories);
-    setUserProfile(data.profile);
-    setTasksFilterParam('All');
-    addToast('info', 'Sample Data Restored', '24 academic coursework tasks loaded.');
+  const handleResetData = async () => {
+    if (!userProfile) {
+      return;
+    }
+    try {
+      await resetWorkspaceToSampleData(userProfile);
+      await loadWorkspace();
+      setTasksFilterParam('All');
+      addToast('info', 'Sample Data Restored', 'Sample tasks and courses were imported into Laravel.');
+    } catch (err) {
+      addToast('error', 'Reset failed', errorMessage(err));
+    }
   };
 
-  // Computed statistics
-  const stats = computeTaskStatistics(tasks);
+  const handleUpdateProfile = async (updated: UserProfile): Promise<UserProfile> => {
+    try {
+      const saved = await updateProfile(updated);
+      setUserProfile(saved);
+      addToast('success', 'Profile Updated', 'Profile changes were saved to Laravel.');
+      return saved;
+    } catch (err) {
+      addToast('error', 'Profile not saved', errorMessage(err));
+      throw err;
+    }
+  };
+
+  const handleStartFocus = async (
+    taskId: string | undefined,
+    plannedSeconds: number,
+    sessionType: 'focus' | 'break'
+  ): Promise<string> => {
+    try {
+      return await startStudySession({ taskId, plannedDurationSeconds: plannedSeconds, sessionType });
+    } catch (err) {
+      addToast('error', 'Session not started', errorMessage(err));
+      throw err;
+    }
+  };
+
+  const handleFinishFocus = async (
+    id: string,
+    durationSeconds: number,
+    status: 'completed' | 'interrupted'
+  ) => {
+    try {
+      await finishStudySession(id, durationSeconds, status);
+      setReport(await fetchReport());
+    } catch (err) {
+      addToast('error', 'Session not saved', errorMessage(err));
+    }
+  };
+
+  const stats = { ...computeTaskStatistics(tasks) };
+  if (report) {
+    stats.total = report.tasks.total_tasks;
+    stats.completed = report.tasks.completed_tasks;
+    stats.pending = report.tasks.pending_tasks;
+    stats.inProgress = report.tasks.in_progress_tasks;
+    stats.completionRate = stats.total ? Math.round((stats.completed / stats.total) * 100) : 0;
+  }
 
   const handleSearchChange = (q: string) => {
     setGlobalSearch(q);
@@ -199,8 +323,12 @@ export default function App() {
   };
 
   const handleLaunchApp = () => {
-    setViewMode('app');
-    localStorage.setItem('studyflow_view_mode', 'app');
+    if (getToken() && userProfile) {
+      setViewMode('app');
+      localStorage.setItem('studyflow_view_mode', 'app');
+    } else {
+      setViewMode('auth');
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -209,6 +337,36 @@ export default function App() {
     localStorage.setItem('studyflow_view_mode', 'landing');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const handleLogout = async () => {
+    setIsLogoutModalOpen(false);
+    try {
+      await logout();
+    } catch (err) {
+      addToast('warning', 'Signed out locally', errorMessage(err));
+    }
+    clearToken();
+    setUserProfile(null);
+    setTasks([]);
+    setCategories([]);
+    setReport(null);
+    setViewMode('landing');
+    localStorage.setItem('studyflow_view_mode', 'landing');
+    addToast('info', 'Signed out', 'Your Laravel token was removed from this browser.');
+  };
+
+  if (bootstrapping) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 text-slate-600">
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
+          className="w-7 h-7 border-2 border-slate-200 border-t-blue-600 rounded-full"
+        />
+        <p className="text-xs font-medium">Menyiapkan workspace StudyFlow...</p>
+      </div>
+    );
+  }
 
   if (viewMode === 'landing') {
     return (
@@ -219,9 +377,21 @@ export default function App() {
     );
   }
 
+  if (viewMode === 'auth') {
+    return (
+      <div className="min-h-screen bg-slate-50 antialiased text-slate-900">
+        <AuthScreen onAuthenticated={handleAuthenticated} onBackToLanding={handleGoToLanding} />
+        <ToastContainer toasts={toasts} onDismiss={removeToast} />
+      </div>
+    );
+  }
+
+  if (!userProfile) {
+    return null;
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row antialiased text-slate-900 selection:bg-blue-100 selection:text-blue-900">
-      {/* Fixed Left Sidebar */}
       <Sidebar
         currentTab={currentTab}
         onSelectTab={(tab) => {
@@ -232,6 +402,7 @@ export default function App() {
         }}
         tasksCount={tasks.length}
         overdueCount={stats.overdue}
+        completionRate={stats.completionRate}
         userProfile={userProfile}
         isOpenMobile={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
@@ -239,9 +410,7 @@ export default function App() {
         onGoToLanding={handleGoToLanding}
       />
 
-      {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0 min-h-screen">
-        {/* Top Navbar */}
         <TopNavbar
           currentTab={currentTab}
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
@@ -252,13 +421,26 @@ export default function App() {
           }}
           searchQuery={globalSearch}
           onSearchChange={handleSearchChange}
+          tasks={tasks}
           userProfile={userProfile}
           onSelectTab={setCurrentTab}
           onLogoutClick={() => setIsLogoutModalOpen(true)}
           onGoToLanding={handleGoToLanding}
         />
 
-        {/* Viewport Content Container with Page Transition */}
+        {syncError && (
+          <div className="mx-4 mt-4 sm:mx-6 lg:mx-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 bg-red-50 border border-red-100 rounded-lg">
+            <p className="text-xs text-red-700">{syncError}</p>
+            <button
+              type="button"
+              onClick={() => void handleRetrySync()}
+              className="self-start sm:self-auto px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-md focus:outline-hidden focus:ring-2 focus:ring-red-500/30"
+            >
+              Retry sync
+            </button>
+          </div>
+        )}
+
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           <AnimatePresence mode="wait">
             <motion.div
@@ -282,6 +464,8 @@ export default function App() {
                   onSelectTask={setSelectedTaskForDetail}
                   onViewAllTasks={() => setCurrentTab('tasks')}
                   onFilterByStatus={handleFilterFromDashboard}
+                  onStartFocus={handleStartFocus}
+                  onFinishFocus={handleFinishFocus}
                 />
               )}
 
@@ -340,17 +524,14 @@ export default function App() {
                 />
               )}
 
-              {currentTab === 'reports' && (
-                <ReportsView tasks={tasks} categories={categories} />
+              {currentTab === 'reports' && report && (
+                <ReportsView tasks={tasks} categories={categories} report={report} />
               )}
 
               {currentTab === 'settings' && (
                 <SettingsView
                   userProfile={userProfile}
-                  onUpdateProfile={(updated) => {
-                    setUserProfile(updated);
-                    addToast('success', 'Profile Updated', 'Settings saved to browser.');
-                  }}
+                  onUpdateProfile={handleUpdateProfile}
                   onResetData={handleResetData}
                   tasks={tasks}
                 />
@@ -360,7 +541,6 @@ export default function App() {
         </main>
       </div>
 
-      {/* Add / Edit Task Modal */}
       <TaskModal
         isOpen={isTaskModalOpen}
         onClose={() => setIsTaskModalOpen(false)}
@@ -370,7 +550,6 @@ export default function App() {
         defaultDate={taskDefaultDate}
       />
 
-      {/* Task Details Modal */}
       <TaskDetailModal
         task={selectedTaskForDetail}
         categoryObj={categories.find(
@@ -385,7 +564,6 @@ export default function App() {
         onToggleStatus={handleToggleTaskStatus}
       />
 
-      {/* Add / Edit Category Modal */}
       <CategoryModal
         isOpen={isCategoryModalOpen}
         onClose={() => setIsCategoryModalOpen(false)}
@@ -393,7 +571,6 @@ export default function App() {
         editingCategory={editingCategory}
       />
 
-      {/* Simulated Sign Out Modal with AnimatePresence */}
       <AnimatePresence>
         {isLogoutModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -405,7 +582,7 @@ export default function App() {
               className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
               aria-hidden="true"
             />
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, scale: 0.94, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.94, y: 15 }}
@@ -415,29 +592,26 @@ export default function App() {
               <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
                 <LogOut className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-slate-900">StudyFlow Session</h3>
+              <h3 className="text-base font-bold text-slate-900">Sign out of StudyFlow?</h3>
               <p className="text-xs text-slate-500 mt-1">
-                You are currently logged in as <strong>{userProfile.name}</strong> ({userProfile.email}).
+                You are signed in as <strong>{userProfile.name}</strong> ({userProfile.email}). Your work stays in Laravel.
               </p>
               <div className="mt-5 flex items-center justify-center gap-3">
                 <motion.button
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => setIsLogoutModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors focus:outline-hidden focus:ring-2 focus:ring-slate-400/30"
                 >
-                  Close
+                  Cancel
                 </motion.button>
                 <motion.button
                   whileHover={{ scale: 1.02, y: -1 }}
                   whileTap={{ scale: 0.98 }}
-                  onClick={() => {
-                    setIsLogoutModalOpen(false);
-                    addToast('info', 'Session Refreshed', 'Local workspace synced.');
-                  }}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-all shadow-xs"
+                  onClick={() => void handleLogout()}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-all shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500/30"
                 >
-                  Refresh Session
+                  Sign out
                 </motion.button>
               </div>
             </motion.div>
@@ -445,7 +619,6 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Floating Animated Toast Container */}
       <ToastContainer toasts={toasts} onDismiss={removeToast} />
     </div>
   );

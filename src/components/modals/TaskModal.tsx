@@ -6,7 +6,7 @@ import { Task, Category, Priority, TaskStatus } from '../../types';
 interface TaskModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSaveTask: (task: Task) => void;
+  onSaveTask: (task: Task) => Promise<void>;
   editingTask?: Task | null;
   categories: Category[];
   defaultDate?: string;
@@ -29,6 +29,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [status, setStatus] = useState<TaskStatus>('Pending');
   const [estimatedMinutes, setEstimatedMinutes] = useState<number>(60);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     if (editingTask) {
@@ -52,6 +54,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setEstimatedMinutes(60);
     }
     setErrors({});
+    setSubmitError('');
   }, [editingTask, isOpen, categories, defaultDate]);
 
   const validate = (): boolean => {
@@ -74,9 +77,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate() || saving) return;
 
     const taskData: Task = {
       id: editingTask ? editingTask.id : `task-${Date.now()}`,
@@ -94,8 +97,16 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       estimatedMinutes: Number(estimatedMinutes) || 60,
     };
 
-    onSaveTask(taskData);
-    onClose();
+    setSaving(true);
+    setSubmitError('');
+    try {
+      await onSaveTask(taskData);
+      onClose();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Task could not be saved.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -343,6 +354,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 </div>
               </div>
 
+              {submitError && (
+                <p role="alert" className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                  {submitError}
+                </p>
+              )}
+
               {/* Form Actions */}
               <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                 <motion.button
@@ -356,11 +373,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 </motion.button>
                 <motion.button
                   type="submit"
+                  disabled={saving}
                   whileHover={{ scale: 1.02, y: -1 }}
                   whileTap={{ scale: 0.98 }}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg shadow-xs hover:shadow-md transition-all"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg shadow-xs hover:shadow-md transition-all focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 disabled:opacity-60"
                 >
-                  {editingTask ? 'Save Changes' : 'Save Task'}
+                  {saving ? 'Saving...' : editingTask ? 'Save Changes' : 'Save Task'}
                 </motion.button>
               </div>
             </form>
